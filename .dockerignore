@@ -1,0 +1,17 @@
+# 로컬 비밀번호, Git 이력, 가상환경을 Docker 빌드 컨텍스트에서 제외합니다.
+.env
+.env.*
+.git
+.venv
+venv
+
+# 실행·테스트·패키지 빌드 과정에서 생성되는 파일은 이미지 빌드에 필요하지 않습니다.
+**/__pycache__
+**/*.py[cod]
+**/*.egg-info
+.pytest_cache
+.coverage
+htmlcov
+build
+dist
+.DS_Store

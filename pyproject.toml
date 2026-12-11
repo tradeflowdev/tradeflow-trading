@@ -1,0 +1,36 @@
+# pip이 서비스를 설치할 때 사용할 Python 패키지 빌드 도구입니다.
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+# Identity와 같은 Python 3.12를 사용하되 패키지와 실행 환경은 서비스별로 관리합니다.
+[project]
+name = "tradeflow-trading"
+version = "0.1.0"
+description = "TradeFlow 주문 실행 서비스"
+requires-python = ">=3.12,<3.13"
+
+# 현재 API·설정 읽기·DB 연결·마이그레이션에 사용하는 직접 의존성입니다.
+# 하위 의존성까지 고정하는 잠금 파일은 아닙니다.
+dependencies = [
+    # HTTP API 프레임워크와 앱을 실행하는 ASGI 서버입니다.
+    "fastapi==0.162.0",
+    "uvicorn[standard]==0.54.0",
+
+    # 설정 데이터의 형식을 검증하고 환경변수와 .env를 읽습니다.
+    "pydantic==2.14.3",
+    "pydantic-settings==2.16.2",
+
+    # ORM·쿼리와 PostgreSQL 연결을 담당합니다. binary 옵션은 컴파일 없이 설치합니다.
+    "SQLAlchemy==2.1.8",
+    "psycopg[binary]==3.3.8",
+
+    # DB 구조의 변경 이력을 서비스별로 관리합니다.
+    "alembic==1.20.1",
+]
+
+# src 아래의 서비스 패키지를 설치 대상으로 찾습니다.
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["tradeflow_trading*"]
+namespaces = false

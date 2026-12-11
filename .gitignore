@@ -1,0 +1,16 @@
+# 비밀번호를 포함한 로컬 설정은 제외하고 값이 없는 예제만 공유합니다.
+.env
+.env.*
+!.env.example
+!.env.live.example
+
+# 서비스별 가상환경과 Python 실행 중 생성되는 파일은 공유하지 않습니다.
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# 패키지 설치·빌드 결과는 각 환경에서 다시 생성합니다.
+build/
+dist/
+*.egg-info/

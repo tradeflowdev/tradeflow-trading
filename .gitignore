@@ -10,6 +10,11 @@ venv/
 __pycache__/
 *.py[cod]
 
+# 서비스 테스트의 실행 캐시·커버리지는 공유하지 않습니다.
+.pytest_cache/
+.coverage
+htmlcov/
+
 # 패키지 설치·빌드 결과는 각 환경에서 다시 생성합니다.
 build/
 dist/

@@ -27,10 +27,23 @@ dependencies = [
 
     # DB 구조의 변경 이력을 서비스별로 관리합니다.
     "alembic==1.20.1",
+
+    # Identity 전용 내부 API를 비동기 HTTP로 호출합니다.
+    "httpx==0.28.1",
+
+    # TradeFlow 로그인 JWT와 별개인 Upbit 요청 인증을 HS512로 서명합니다.
+    "PyJWT==2.15.1",
 ]
+
+# 키 전달 경계·서비스 인증·외부 장애 분류를 검증할 개발 도구입니다.
+[project.optional-dependencies]
+dev = ["pytest==9.2.0"]
 
 # src 아래의 서비스 패키지를 설치 대상으로 찾습니다.
 [tool.setuptools.packages.find]
 where = ["src"]
 include = ["tradeflow_trading*"]
 namespaces = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

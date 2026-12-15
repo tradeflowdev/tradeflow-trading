@@ -22,7 +22,7 @@ RUN useradd --create-home --uid 10001 --user-group app
 USER app
 
 # 컨테이너 안에서 Uvicorn이 사용할 포트를 표시합니다.
-# 호스트로 공개할 포트는 이후 Compose나 실행 명령에서 지정합니다.
+# 호스트 접속이 필요할 때는 별도 port-forward로 연결합니다.
 EXPOSE 8000
 
 # 모든 컨테이너 네트워크 인터페이스에서 요청을 받도록 앱을 실행합니다.

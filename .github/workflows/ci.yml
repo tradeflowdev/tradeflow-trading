@@ -1,0 +1,33 @@
+# Trading 기능과 테스트가 추가되어, 이 저장소의 PR도 독립적으로 검증합니다.
+name: CI
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  trading-tests:
+    name: Trading tests
+    runs-on: ubuntu-24.04
+    steps:
+      - name: 코드 가져오기
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Python 준비
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: 앱·테스트 의존성 설치
+        run: python -m pip install '.[dev]'
+      - name: 전체 테스트
+        # 현재 테스트는 가상의 HTTP 응답을 사용해 실제 키·DB·클러스터에 연결하지 않습니다.
+        run: python -m pytest -q

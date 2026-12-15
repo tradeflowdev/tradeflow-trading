@@ -4,7 +4,7 @@ from functools import lru_cache
 from os import getenv
 from typing import Literal
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import AnyHttpUrl, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
@@ -24,6 +24,13 @@ class Settings(BaseSettings):
     # 기본 실행은 모의투자입니다. 실전은 별도 환경 파일이나 컨테이너 설정으로 지정합니다.
     mode: Literal["paper", "live"] = "paper"
     database_url: SecretStr = Field(min_length=1)
+
+    # kind의 Identity Service 주소입니다. 운영에서는 내부 HTTPS 주소로 교체합니다.
+    identity_base_url: AnyHttpUrl = "http://identity:8000"
+    # 실전 Trading에만 Secret으로 공급합니다. 모의 프로세스에는 전달하지 않습니다.
+    identity_service_token: SecretStr | None = Field(default=None, min_length=1)
+    # Asset → Trading 전용입니다. Trading → Identity 인증값과 공유하지 않습니다.
+    asset_service_token: SecretStr | None = Field(default=None, min_length=1)
 
     @model_validator(mode="after")
     def validate_database_mode(self) -> "Settings":

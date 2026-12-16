@@ -11,7 +11,11 @@ WORKDIR /app
 # 서비스 패키지와 pyproject.toml의 실행 의존성을 설치합니다.
 COPY pyproject.toml ./
 COPY src/ ./src/
+# Common은 빌드 시 고정 URL로 설치합니다. 실행 시 GitHub에서 코드를 받지 않습니다.
 RUN python -m pip install --no-cache-dir .
+# 설치 검사만 수정할 때는 위 의존성 설치 계층을 재사용할 수 있도록 별도로 복사합니다.
+COPY scripts/check-common-install.py ./scripts/check-common-install.py
+RUN python scripts/check-common-install.py
 
 # 같은 이미지에서 Alembic 명령으로 DB 변경 이력을 적용할 수 있게 합니다.
 COPY alembic.ini ./

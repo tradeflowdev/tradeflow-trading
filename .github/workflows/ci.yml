@@ -28,6 +28,9 @@ jobs:
           cache-dependency-path: pyproject.toml
       - name: 앱·테스트 의존성 설치
         run: python -m pip install '.[dev]'
+      - name: Common 설치 소스·해시 확인
+        # 로컬과 Docker 빌드에서도 같은 검사 스크립트를 사용합니다.
+        run: python scripts/check-common-install.py
       - name: 전체 테스트
         # 현재 테스트는 가상의 HTTP 응답을 사용해 실제 키·DB·클러스터에 연결하지 않습니다.
         run: python -m pytest -q

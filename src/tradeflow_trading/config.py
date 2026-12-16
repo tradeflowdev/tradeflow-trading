@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     # Asset → Trading 전용입니다. Trading → Identity 인증값과 공유하지 않습니다.
     asset_service_token: SecretStr | None = Field(default=None, min_length=1)
 
+    # 주문 전 자금 예약은 조회용 인증값과 다른 권한으로 Asset에 요청합니다.
+    funding_base_url: AnyHttpUrl = "http://asset-live:8000"
+    funding_service_token: SecretStr | None = Field(default=None, min_length=1)
+
     @model_validator(mode="after")
     def validate_database_mode(self) -> "Settings":
         """모의 프로세스가 실전 DB에 잘못 연결되는 설정을 거절합니다."""

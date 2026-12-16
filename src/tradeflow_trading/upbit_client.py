@@ -1,6 +1,9 @@
 """실전 Trading의 Upbit 잔고 조회입니다. 주문이나 키 상태 변경은 수행하지 않습니다."""
 
 from decimal import Decimal
+from hashlib import sha512
+from urllib.parse import urlencode
+import re
 from typing import Literal
 from uuid import uuid4
 
@@ -113,3 +116,44 @@ class UpbitClient:
         except ValueError:
             # 파싱 실패에도 원본 응답이나 키가 예외 메시지로 전달되지 않게 합니다.
             raise UpbitClientError("invalid_response", "Upbit 잔고 응답 형식을 확인할 수 없습니다.") from None
+
+
+    async def get_order_terms(self, credentials: UpbitCredentials, market: str) -> dict:
+        """현재 계정의 KRW 시장가 매수 조건만 조회합니다. 주문은 만들지 않습니다."""
+        if not re.fullmatch(r"KRW-[A-Z0-9]{1,20}", market):
+            raise ValueError("KRW 종목 코드가 필요합니다.")
+        query = urlencode({"market": market})
+        token = jwt.encode(
+            {"access_key": credentials.access_key.get_secret_value(), "nonce": str(uuid4()),
+             "query_hash": sha512(query.encode()).hexdigest(), "query_hash_alg": "SHA512"},
+            credentials.secret_key.get_secret_value(), algorithm="HS512",
+        )
+        try:
+            response = await self._http.get("/v1/orders/chance?" + query,
+                                            headers={"Authorization": f"Bearer {token}"})
+        except httpx.RequestError:
+            raise UpbitClientError("network", "Upbit 주문 조건을 조회하지 못했습니다.") from None
+        if response.status_code != 200:
+            raise response_error(response)
+        try:
+            body = response.json()
+            info = body["market"]
+            account = body["bid_account"]
+            def amount(value):
+                if not isinstance(value, str) or not value or value.strip() != value:
+                    raise ValueError()
+                number = Decimal(value)
+                if not number.is_finite() or number < 0:
+                    raise ValueError()
+                return number
+            fee, minimum, maximum = amount(body["bid_fee"]), amount(info["bid"]["min_total"]), amount(info["max_total"])
+            available = amount(account["balance"])
+            if (info["id"] != market or info["state"] != "active"
+                    or info["bid"]["currency"] != "KRW" or account["currency"] != "KRW"
+                    or "bid" not in info["order_sides"] or "price" not in info["bid_types"]
+                    or fee >= 1 or minimum <= 0 or maximum < minimum):
+                raise ValueError()
+            return {"market": market, "fee_rate": str(fee), "min_total": str(minimum),
+                    "max_total": str(maximum), "available": str(available)}
+        except (ValueError, KeyError, TypeError, ArithmeticError):
+            raise UpbitClientError("invalid_response", "Upbit 주문 조건을 확인할 수 없습니다.") from None

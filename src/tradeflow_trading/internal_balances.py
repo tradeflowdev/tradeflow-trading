@@ -77,3 +77,20 @@ async def balances(
         return failure(status, "upbit", error.kind, str(error))
     # Decimal은 문자열로 직렬화합니다. 키·암호문·인증 헤더는 스냅샷에 없습니다.
     return JSONResponse(content=snapshot.model_dump(mode="json"), headers=CACHE_HEADERS)
+
+
+@router.get("/{user_id}/order-terms/{market}")
+async def order_terms(
+    user_id: Annotated[int, Path(gt=0)],
+    market: Annotated[str, Path(pattern=r"^KRW-[A-Z0-9]{1,20}$")],
+    service: Annotated[LiveBalanceService, Depends(get_balance_service)],
+) -> JSONResponse:
+    # 기존 Asset 전용 인증을 재사용하며 실제 주문 엔드포인트는 노출하지 않습니다.
+    try:
+        terms = await service.get_order_terms(user_id, market)
+    except IdentityCredentialsError as error:
+        return failure(404 if error.kind == "not_connected" else 503, "identity", error.kind, str(error))
+    except UpbitClientError as error:
+        return failure(422 if error.kind in {"key_expired", "authentication", "permission", "ip_restricted"} else 503,
+                       "upbit", error.kind, str(error))
+    return JSONResponse(content=terms, headers=CACHE_HEADERS)

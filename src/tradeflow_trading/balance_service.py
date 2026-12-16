@@ -37,3 +37,10 @@ class LiveBalanceService:
             user_id=user_id, credential_id=credentials.credential_id,
             fetched_at=datetime.now(timezone.utc), balances=tuple(balances),
         )
+
+    async def get_order_terms(self, user_id: int, market: str) -> dict:
+        # 키는 Trading에서만 사용하고 수수료·거래 조건·연결 식별자만 Asset에 전달합니다.
+        credentials = await self._identity.get_upbit_credentials(user_id)
+        terms = await self._upbit.get_order_terms(credentials, market)
+        return dict(terms, user_id=user_id, credential_id=credentials.credential_id,
+                    fetched_at=datetime.now(timezone.utc).isoformat())

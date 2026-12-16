@@ -15,6 +15,20 @@ jobs:
   trading-tests:
     name: Trading tests
     runs-on: ubuntu-24.04
+    # Runner 전용 DB이며 로컬·운영 계정이나 비밀번호를 사용하지 않습니다.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: runner-only-password
+          POSTGRES_DB: tradeflow_migration_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d tradeflow_migration_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TRADEFLOW_TEST_MIGRATION_DATABASE_URL: postgresql+psycopg://postgres:runner-only-password@127.0.0.1:5432/tradeflow_migration_test
     steps:
       - name: 코드 가져오기
         uses: actions/checkout@v7
@@ -32,5 +46,5 @@ jobs:
         # 로컬과 Docker 빌드에서도 같은 검사 스크립트를 사용합니다.
         run: python scripts/check-common-install.py
       - name: 전체 테스트
-        # 현재 테스트는 가상의 HTTP 응답을 사용해 실제 키·DB·클러스터에 연결하지 않습니다.
+        # HTTP 경계 테스트와 일회용 PostgreSQL 마이그레이션을 검증합니다. 실제 키·kind는 사용하지 않습니다.
         run: python -m pytest -q

@@ -22,3 +22,18 @@ docker build -t tradeflow-trading:local .
 Dockerfile의 pip 설치 단계에서 Common도 이미지 안에 설치합니다. 컨테이너 실행 시 GitHub 연결은 필요하지 않습니다. 새 이미지 빌드만으로 kind에 자동 배포되지는 않습니다. 이번 변경은 패키지 설치 경로이며 실제 Outbox/Inbox 테이블 생성·Worker 실행·기존 조회 경로 변경은 포함하지 않습니다.
 
 Common 업데이트/롤백은 Common 저장소의 `README.md`에 따라 검증한 커밋·해시와 검사 스크립트의 기대 버전을 함께 수정하는 서비스 PR로 진행합니다. `main`이나 이동 가능한 태그를 설치 대상으로 바꾸지 않습니다. 이 고정은 Common 소스를 대상으로 하며 모든 간접 의존성·베이스 이미지까지 잠그는 전체 lockfile은 아닙니다.
+
+## 서비스 소유 메시징 스키마 (TF-16)
+
+공통 라이브러리의 테이블을 서비스 Base.metadata에 등록하고 서비스 Alembic에서 관리합니다. outbox_events는 이벤트 원문, outbox_deliveries는 대상별 발행 결과, inbox_events는 소비자별 중복 검증 해시를 저장합니다. 로컬/운영 모두 같은 스키마이며 보존 기간·자동 정리는 아직 추가하지 않았습니다.
+
+모의 DB는 .env, 실전 DB는 .env.live를 선택합니다. 각 DB/계정은 모드와 일치해야 합니다.
+
+    .venv/bin/python -m alembic upgrade head
+    TRADEFLOW_TRADING_ENV_FILE=.env.live .venv/bin/python -m alembic upgrade head
+
+이 변경은 아직 kind에 배포하지 않았습니다. 적용 시 기존 Chart의 Migration Job으로 각 서비스 DB에 반영하며 Worker 시작은 별도 작업입니다. downgrade는 메시징 기록을 삭제하므로 실제 업무 기록이 존재하면 배포 롤백과 별도로 판단합니다. 과거 migration은 Common의 향후 코드 변경에 따라 변하지 않도록 정적 DDL로 보관합니다.
+
+업무 처리에서는 src/tradeflow_trading/messaging.py의 get_messaging_store()를 사용하고 같은 PostgreSQL Connection의 트랜잭션에 업무 변경과 Outbox/Inbox 기록을 함께 넣습니다. 저장소가 임의 commit하지 않습니다. 모드 선택은 메시지 입력이 아니라 프로세스 설정을 따릅니다.
+
+PR CI는 Runner 전용 PostgreSQL의 임시 스키마에서 모의/실전별 upgrade·스키마 일치·중복 upgrade·rollback·downgrade·재적용을 확인합니다. 로컬 검증은 TRADEFLOW_TEST_MIGRATION_DATABASE_URL에 localhost의 postgres 또는 tradeflow_migration_test DB를 명시하고 tests/test_messaging_migrations.py를 실행합니다. 고유 테스트 스키마만 생성/삭제하며 기존 서비스 DB/public은 변경하지 않습니다.

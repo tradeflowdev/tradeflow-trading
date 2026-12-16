@@ -13,6 +13,8 @@ requires-python = ">=3.12,<3.13"
 # 현재 API·설정 읽기·DB 연결·마이그레이션에 사용하는 직접 의존성입니다.
 # 하위 의존성까지 고정하는 잠금 파일은 아닙니다.
 dependencies = [
+    # Common 0.4.0의 검증된 전체 커밋과 아카이브 해시를 고정합니다. main/로컬 복사본은 사용하지 않습니다.
+    "tradeflow-common[storage] @ https://github.com/tradeflowdev/tradeflow-common/archive/066eaccaa20add42de6c613b8f4a13430db96695.zip#sha256=0eefa2f1f1c7781447e003a1498ad417421fa949ba009efd530ef8aff8f75199",
     # HTTP API 프레임워크와 앱을 실행하는 ASGI 서버입니다.
     "fastapi==0.162.0",
     "uvicorn[standard]==0.54.0",

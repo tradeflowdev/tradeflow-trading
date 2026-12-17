@@ -1,5 +1,15 @@
 # TradeFlow Trading
 
+전역 기준은 [TradeFlow 문서](https://github.com/tradeflowdev/tradeflow-docs), 배포 절차는 [GitOps](https://github.com/tradeflowdev/tradeflow-gitops/blob/main/README.md)를 따릅니다. 아래는 이 서비스의 실제 구현 계약입니다.
+
+## 거래소 조회 경계
+
+별도 Asset 서비스 인증의 GET /internal/accounts/upbit/{user_id}/balances는 LiveBalanceService → IdentityClient → UpbitClient 순서로 실제 잔고를 조회합니다. Identity 호출용 인증값과 Asset 요청 검증값은 분리합니다. live 모드·응답 회원/연결 범위를 확인하며 리다이렉트를 따르지 않습니다.
+
+요청마다 새 HS512 JWT로 GET /v1/accounts를 호출하고 수량/평균 매수가는 Decimal로 검증합니다. 키는 메모리에서만 사용하고 응답/이벤트/DB에 재저장하지 않습니다. 미연결404·거래소 설정422·일시/내부503을 error.source/kind로 구분하며 실패를 빈 잔고로 바꾸지 않습니다. 사용자 JWT만으로 내부 키/잔고 경계에 접근할 수 없습니다.
+
+실제 키 등록·잔고 조회가 실제 주문 실행을 뜻하지 않습니다. 실주문 상태/identifier·실행 권한·주문 Worker는 아직 없습니다.
+
 ## Common 의존성 설치
 
 `pyproject.toml`에 Common 0.4.0을 전체 커밋 SHA와 아카이브 SHA-256으로 고정했습니다. 형제 폴더의 Common을 COPY/import하거나 실행 시 다운로드하지 않습니다. 공개 GitHub 저장소의 고정 소스를 빌드 때 설치하므로 PAT·SSH 키·AWS 권한은 필요하지 않습니다.
@@ -19,9 +29,9 @@ python3.12 -m venv .venv
 docker build -t tradeflow-trading:local .
 ```
 
-Dockerfile의 pip 설치 단계에서 Common도 이미지 안에 설치합니다. 컨테이너 실행 시 GitHub 연결은 필요하지 않습니다. 새 이미지 빌드만으로 kind에 자동 배포되지는 않습니다. 이번 변경은 패키지 설치 경로이며 실제 Outbox/Inbox 테이블 생성·Worker 실행·기존 조회 경로 변경은 포함하지 않습니다.
+Dockerfile의 pip 설치 단계에서 Common도 이미지 안에 설치합니다. 컨테이너 실행 시 GitHub 연결은 필요하지 않습니다. 새 이미지 빌드만으로 kind에 자동 배포되지는 않습니다. Outbox/Inbox 테이블은 아래 Alembic에 연결됐지만 실제 업무 Worker는 실행하지 않습니다.
 
-Common 업데이트/롤백은 Common 저장소의 `README.md`에 따라 검증한 커밋·해시와 검사 스크립트의 기대 버전을 함께 수정하는 서비스 PR로 진행합니다. `main`이나 이동 가능한 태그를 설치 대상으로 바꾸지 않습니다. 이 고정은 Common 소스를 대상으로 하며 모든 간접 의존성·베이스 이미지까지 잠그는 전체 lockfile은 아닙니다.
+Common 업데이트/롤백은 [Common README](https://github.com/tradeflowdev/tradeflow-common/blob/main/README.md)에 따라 검증한 커밋·해시와 검사 스크립트의 기대 버전을 함께 수정하는 서비스 PR로 진행합니다. `main`이나 이동 가능한 태그를 설치 대상으로 바꾸지 않습니다. 이 고정은 Common 소스를 대상으로 하며 모든 간접 의존성·베이스 이미지까지 잠그는 전체 lockfile은 아닙니다.
 
 ## 서비스 소유 메시징 스키마 (TF-16)
 
@@ -32,7 +42,7 @@ Common 업데이트/롤백은 Common 저장소의 `README.md`에 따라 검증�
     .venv/bin/python -m alembic upgrade head
     TRADEFLOW_TRADING_ENV_FILE=.env.live .venv/bin/python -m alembic upgrade head
 
-이 변경은 아직 kind에 배포하지 않았습니다. 적용 시 기존 Chart의 Migration Job으로 각 서비스 DB에 반영하며 Worker 시작은 별도 작업입니다. downgrade는 메시징 기록을 삭제하므로 실제 업무 기록이 존재하면 배포 롤백과 별도로 판단합니다. 과거 migration은 Common의 향후 코드 변경에 따라 변하지 않도록 정적 DDL로 보관합니다.
+현재 kind live DB에는 Chart Migration Job으로 0001까지 적용했습니다(2026-12-17). 모의/운영 전체 DB 적용 완료를 뜻하지 않으며 실제 업무 Worker 시작은 별도 작업입니다. downgrade는 메시징 기록을 삭제하므로 실제 업무 기록이 존재하면 배포 롤백과 별도로 판단합니다. 과거 migration은 Common의 향후 코드 변경에 따라 변하지 않도록 정적 DDL로 보관합니다.
 
 업무 처리에서는 src/tradeflow_trading/messaging.py의 get_messaging_store()를 사용하고 같은 PostgreSQL Connection의 트랜잭션에 업무 변경과 Outbox/Inbox 기록을 함께 넣습니다. 저장소가 임의 commit하지 않습니다. 모드 선택은 메시지 입력이 아니라 프로세스 설정을 따릅니다.
 
